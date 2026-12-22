@@ -165,6 +165,44 @@ class YETITestCase(BaseConnectorTest):
             self.assertTrue(connector.health_check()[0])
 
     @override_settings(STAGE_CI=False, MOCK_CONNECTIONS=False)
+    def test_yeti_health_check_verify_ssl(self):
+        cases = [
+            ("verify_ssl enabled", True, True),
+            ("verify_ssl disabled", False, False),
+            ("verify_ssl omitted defaults to True", None, True),
+        ]
+
+        for label, param_value, expected_verify in cases:
+            with self.subTest(label):
+                connector = YETI.__new__(YETI)
+
+                mock_url_param = MagicMock()
+                mock_url_param.name = "url_key_name"
+                mock_url_param.value = "https://yeti.local/"
+
+                mock_api_param = MagicMock()
+                mock_api_param.name = "api_key_name"
+                mock_api_param.value = "dummy_api_key"
+
+                params = [mock_url_param, mock_api_param]
+                if param_value is not None:
+                    mock_ssl_param = MagicMock()
+                    mock_ssl_param.name = "verify_ssl"
+                    mock_ssl_param.value = param_value
+                    params.append(mock_ssl_param)
+
+                connector._config = MagicMock()
+                annotate_qs = connector._config.parameters.annotate_configured.return_value
+                annotate_qs.annotate_value_for_user.return_value = params
+
+                with patch(
+                    "api_app.connectors_manager.connectors.yeti.requests.post",
+                    side_effect=mock_yeti_api_flow,
+                ) as mock_post:
+                    self.assertTrue(connector.health_check()[0])
+                    self.assertEqual(mock_post.call_args.kwargs["verify"], expected_verify)
+
+    @override_settings(STAGE_CI=False, MOCK_CONNECTIONS=False)
     def test_yeti_health_check_failures(self):
         connector = self._setup_connector()
 

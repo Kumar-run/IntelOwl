@@ -23,12 +23,15 @@ class YETI(CTIConnector):
         )
         url = None
         api_key = None
+        verify_ssl = True
 
         for param in params:
             if param.name == "url_key_name":
                 url = param.value
             elif param.name == "api_key_name":
                 api_key = param.value
+            elif param.name == "verify_ssl" and param.value is not None:
+                verify_ssl = str(param.value).lower() == "true"
 
         if not url:
             logger.info("Healthcheck failed: Missing config url")
@@ -46,8 +49,6 @@ class YETI(CTIConnector):
         auth_headers = {"x-yeti-apikey": api_key, "User-Agent": "IntelOwl"}
 
         try:
-            verify_ssl = getattr(self, "verify_ssl", False)
-
             # Posting the API key to YETI's authentication endpoint returns an
             # access token on success (YETI API v2). A valid access token confirms
             # that the API key is valid and the YETI instance is reachable.
